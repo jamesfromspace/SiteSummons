@@ -1,6 +1,6 @@
-# Traceglass
+# SiteSummons
 
-Traceglass is a static, browser-based URL intelligence report designed for GitHub Pages. Enter a public HTTP or HTTPS URL to inspect public registration, DNS, mail, hosting, IP-location, and full-page capture evidence.
+SiteSummons is a static, browser-based URL evidence report designed for GitHub Pages. Enter a public HTTP or HTTPS URL to assemble registration, DNS, hosting, IP-location, and page-capture evidence for investigations, cease-and-desist notices, and takedown preparation.
 
 ## What it collects
 
@@ -10,7 +10,7 @@ Traceglass is a static, browser-based URL intelligence report designed for GitHu
 - A full-page website capture with open and download actions
 - Shareable report URLs using the `?url=` query parameter
 
-All analysis is passive. The app does not scan ports, enumerate vulnerabilities, or attempt authentication.
+All analysis is passive. The app does not scan ports, enumerate vulnerabilities, or attempt authentication. Results support investigative workflows but are not legal advice and do not independently establish identity, ownership, infringement, or admissibility.
 
 ## Run locally
 

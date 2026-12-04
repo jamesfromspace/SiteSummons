@@ -96,7 +96,7 @@ async function capture(browser, name, viewport) {
     throw new Error(`${name}: responsive overflow ${JSON.stringify(metrics)}`)
   }
 
-  await page.screenshot({ path: `/tmp/traceglass-${name}.png`, fullPage: true })
+  await page.screenshot({ path: `/tmp/sitesummons-${name}.png`, fullPage: true })
   await context.close()
   return metrics
 }
@@ -108,8 +108,8 @@ const browser = await chromium.launch({
   timeout: 15000,
   env: {
     ...process.env,
-    XDG_CONFIG_HOME: '/tmp/traceglass-pw-config',
-    XDG_CACHE_HOME: '/tmp/traceglass-pw-cache',
+    XDG_CONFIG_HOME: '/tmp/sitesummons-pw-config',
+    XDG_CACHE_HOME: '/tmp/sitesummons-pw-cache',
   },
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-crash-reporter', '--disable-breakpad'],
 })

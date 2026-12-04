@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeUrl, DNS_TYPES, parseMxValue } from './lib/intelligence.js'
 
-const THEME_STORAGE_KEY = 'traceglass:theme:v1'
+const THEME_STORAGE_KEY = 'sitesummons:theme:v1'
 
 function ArrowUpRightIcon() {
   return (
@@ -60,7 +60,7 @@ function formatCheckedAt(value) {
 function Header({ theme, onThemeChange, onNewLookup }) {
   return (
     <header className="site-header">
-      <a className="wordmark" href="#top" aria-label="Traceglass home">Traceglass</a>
+      <a className="wordmark" href="#top" aria-label="SiteSummons home">SiteSummons</a>
       <span className="header-rule" aria-hidden="true" />
       <nav aria-label="Primary navigation">
         <button type="button" className="nav-link active" onClick={onNewLookup}>New lookup</button>
@@ -91,8 +91,8 @@ function LoadingDots() {
 function LookupForm({ value, onChange, onSubmit, loading, error, inputRef }) {
   return (
     <section className="lookup" id="lookup" aria-labelledby="lookup-title">
-      <h1 id="lookup-title">See what a URL reveals.</h1>
-      <p className="lookup-intro">Inspect public registration, DNS, mail, hosting, and page evidence in one report.</p>
+      <h1 id="lookup-title">Build the record behind a URL.</h1>
+      <p className="lookup-intro">Assemble public registration, DNS, mail, hosting, and page evidence for investigation and enforcement.</p>
       <form className="lookup-form" onSubmit={onSubmit}>
         <label className="sr-only" htmlFor="target-url">Public URL</label>
         <input
@@ -370,15 +370,15 @@ function CapturePanel({ result }) {
 function Sources({ warnings }) {
   return (
     <details className="sources" id="methodology" open>
-      <summary>Sources &amp; caveats</summary>
+      <summary>Sources &amp; legal caveats</summary>
       <div className="sources-body">
         <p>
-          Traceglass makes passive browser requests to public endpoints: <a href="https://www.rdap.org/" target="_blank" rel="noreferrer">RDAP</a>,{' '}
+          SiteSummons makes passive browser requests to public endpoints: <a href="https://www.rdap.org/" target="_blank" rel="noreferrer">RDAP</a>,{' '}
           <a href="https://developers.google.com/speed/public-dns/docs/doh" target="_blank" rel="noreferrer">Google DNS-over-HTTPS</a>,{' '}
           <a href="https://ipwhois.io/" target="_blank" rel="noreferrer">IPWhois</a>, and{' '}
           <a href="https://www.thum.io/" target="_blank" rel="noreferrer">Thum.io</a>. The URL is shared with those providers to produce the report.
         </p>
-        <p>Results can be incomplete, cached, or change over time. Location is an estimate for the hosting IP—not a person’s location. This report does not indicate security, safety, ownership, or trust.</p>
+        <p>Results can be incomplete, cached, or change over time. SiteSummons is not legal advice and does not establish identity, ownership, infringement, or admissibility. Preserve original files and consult counsel before sending notices or pursuing takedowns.</p>
         {warnings.length ? (
           <ul>
             {warnings.map((warning) => <li key={warning}>{warning}</li>)}
@@ -484,9 +484,9 @@ function App() {
         <div className="report-skeleton" aria-hidden="true"><i /><i /><i /></div>
       )}
       <footer>
-        <strong>Traceglass</strong>
+        <strong>SiteSummons</strong>
         <span aria-hidden="true" />
-        <p>Passive intelligence from public endpoints.</p>
+        <p>Public-source evidence for enforcement workflows.</p>
       </footer>
     </div>
   )
