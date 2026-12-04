@@ -1,0 +1,53 @@
+# Traceglass
+
+Traceglass is a static, browser-based URL intelligence report designed for GitHub Pages. Enter a public HTTP or HTTPS URL to inspect public registration, DNS, mail, hosting, IP-location, and full-page capture evidence.
+
+## What it collects
+
+- Domain registration through RDAP (the modern web-accessible replacement for legacy WHOIS)
+- A, AAAA, MX, NS, and TXT records through DNS-over-HTTPS
+- Resolved IP, ASN, organization, approximate city/region/country, timezone, and coordinates
+- A full-page website capture with open and download actions
+- Shareable report URLs using the `?url=` query parameter
+
+All analysis is passive. The app does not scan ports, enumerate vulnerabilities, or attempt authentication.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Quality checks:
+
+```bash
+npm run lint
+npm run test
+npm run build
+npm run visual:qa
+```
+
+The visual QA script expects the development server at `http://127.0.0.1:3000` and uses deterministic mocked public responses.
+
+## Deploy to GitHub Pages
+
+1. Create a GitHub repository and push this project to its `main` branch.
+2. In the repository, open **Settings → Pages**.
+3. Under **Build and deployment**, choose **GitHub Actions** as the source.
+4. Push to `main` or run the **Deploy to GitHub Pages** workflow manually.
+
+The Vite build uses relative asset paths, so it works both at `username.github.io` and at `username.github.io/repository-name/`.
+
+## Public providers and privacy
+
+The browser sends the entered hostname or URL to these public providers:
+
+- [RDAP.org](https://www.rdap.org/) for registration records
+- [Google Public DNS](https://developers.google.com/speed/public-dns/docs/doh) for DNS records
+- [IPWhois](https://ipwhois.io/) for IP-location metadata
+- [Thum.io](https://www.thum.io/) for page captures
+
+These providers have their own availability, rate limits, retention practices, and terms. Results can be cached, incomplete, or stale. IP geolocation describes an approximate network location—not a person’s location. For sensitive, high-volume, or commercial use, put provider calls behind a backend you control and review each provider’s terms.
+
+Legacy raw WHOIS is not included because GitHub Pages cannot open WHOIS TCP/43 connections. RDAP provides structured registration data over HTTPS without requiring a private backend.
