@@ -74,7 +74,7 @@ function LookupForm({ value, onChange, onSubmit, loading, error, inputRef }) {
       <label className="url-field" htmlFor="target-url"><Icon name="globe" /><input id="target-url" ref={inputRef} value={value} onChange={(event) => onChange(event.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck="false" placeholder="https://example.com" aria-describedby={error ? 'lookup-error' : 'lookup-note'} />{value ? <button type="button" onClick={() => { onChange(''); inputRef.current?.focus() }} aria-label="Clear URL"><Icon name="close" size={15} /></button> : null}</label>
       <button className="analyze-button" type="submit" disabled={loading}><span>{loading ? 'Analyzing…' : 'Analyze URL'}</span><Icon name="arrow" /></button>
     </form>
-    <div className="lookup-meta" id="lookup-note"><span><i />4 public sources available</span><span>RDAP · DNS · IPWHO.IS · THUM.IO</span></div>
+    <div className="lookup-meta" id="lookup-note"><span><i />4 public sources available</span><span>RDAP · DNS · GEOJS · THUM.IO</span></div>
     {error ? <p className="form-error" id="lookup-error" role="alert">{error}</p> : null}
   </section>
 }
@@ -114,9 +114,20 @@ function DnsSection({ dns, selectedType, onTypeChange }) {
   return <section className="evidence-panel dns-panel" id="dns-evidence"><SectionHeader index="02" title="DNS evidence" source="PUBLIC RESOLVER" /><div className="dns-tabs" role="tablist" aria-label="DNS record types">{DNS_TYPES.map((type) => <button key={type} type="button" role="tab" aria-selected={selectedType === type} className={selectedType === type ? 'active' : ''} onClick={() => onTypeChange(type)}>{type}<span>{dns[type]?.length ?? 0}</span></button>)}</div><div role="tabpanel" aria-label={`${selectedType} records`}><DnsTable type={selectedType} records={dns[selectedType] ?? []} /></div></section>
 }
 
-function NetworkPanel({ geo, ip }) {
-  const rows = geo ? [['IP address', geo.ip], ['City / region', [geo.city, geo.region].filter(Boolean).join(', ')], ['Country', `${geo.country}${geo.countryCode ? ` (${geo.countryCode})` : ''}`], ['ASN', geo.asn], ['Organization', geo.organization], ['Timezone', `${geo.timezone}${geo.utc ? ` · ${geo.utc}` : ''}`]] : [['IP address', ip || 'Not resolved'], ['Location', 'Location data was not available.']]
-  return <section className="evidence-panel network-panel" id="network-context"><SectionHeader index="03" title="Network context" source="IPWHO.IS" /><DataRows rows={rows} /></section>
+function NetworkPanel({ ip, registration }) {
+  const range = registration?.cidr || [registration?.startAddress, registration?.endAddress].filter(Boolean).join(' — ')
+  const rows = registration ? [['IP address', registration.ip], ['Network', registration.name], ['CIDR / range', range], ['Network owner', registration.owner], ['RIR', registration.registry], ['IP version', registration.ipVersion], ['Allocation type', registration.type], ['Allocation country', registration.country], ['Status', registration.status.join(', ') || 'Not publicly listed'], ['Registered', formatDate(registration.registered)], ['Last changed', formatDate(registration.updated)]] : [['IP address', ip || 'Not resolved'], ['IP registration', 'IP RDAP data was not available.']]
+  return <section className="evidence-panel network-panel" id="network-context"><SectionHeader index="03" title="IP registration" source="RDAP" /><DataRows rows={rows} /></section>
+}
+
+function GeoPanel({ geo }) {
+  const rows = geo ? [['City / region', [geo.city, geo.region].filter((value) => value && value !== 'Not available').join(', ') || 'Not available'], ['Country', `${geo.country}${geo.countryCode ? ` (${geo.countryCode})` : ''}`], ['Coordinates', geo.latitude != null && geo.longitude != null ? `${geo.latitude}, ${geo.longitude}` : 'Not available'], ['Timezone', geo.timezone], ['Accuracy radius', geo.accuracy], ['ASN', geo.asn], ['Organization', geo.organization]] : [['Estimated location', 'GeoJS location data was not available.']]
+  return <section className="evidence-panel geo-panel"><SectionHeader index="06" title="Estimated IP location" source="GEOJS" /><DataRows rows={rows} /><p className="evidence-caveat">Location is approximate and should not be treated as proof of a person or organization’s physical location.</p></section>
+}
+
+function EnforcementContactPanel({ registration }) {
+  const rows = registration ? [['Network owner', registration.owner], ['Abuse contact', registration.abuseName], ['Abuse email', registration.abuseEmails.join(', ') || 'Not publicly listed'], ['Abuse phone', registration.abusePhones.join(', ') || 'Not publicly listed'], ['RDAP handle', registration.handle || 'Not publicly listed']] : [['Published contacts', 'IP RDAP contact data was not available.']]
+  return <section className="evidence-panel contact-panel"><SectionHeader index="07" title="Published enforcement contacts" source="RDAP VCARD" /><DataRows rows={rows} /></section>
 }
 
 function CollectionOverview({ result }) {
@@ -124,10 +135,11 @@ function CollectionOverview({ result }) {
   const sources = [
     ['database', 'Domain registry', result.registration ? 'Collected' : 'Unavailable', result.registration?.registrar || 'RDAP response'],
     ['layers', 'DNS resolver', `${dnsCount} records`, 'Five record classes'],
-    ['network', 'Network location', result.geo ? 'Collected' : 'Unavailable', result.geo?.organization || result.resolvedIp || 'No host response'],
+    ['network', 'IP registry', result.ipRegistration ? 'Collected' : 'Unavailable', result.ipRegistration?.registry || result.resolvedIp || 'RDAP response'],
+    ['globe', 'Estimated location', result.geo ? 'Collected' : 'Unavailable', result.geo?.organization || result.resolvedIp || 'GeoJS response'],
     ['camera', 'Page renderer', result.screenshotUrl ? 'Queued' : 'Unavailable', result.target.hostname],
   ]
-  return <section className="evidence-panel collection-panel"><SectionHeader index="04" title="Collection overview" source="LIVE SOURCE STATUS" /><div className="collection-flow">{sources.map(([icon, name, status, detail], index) => <div className="source-row" key={name}><span className="source-icon"><Icon name={icon} /></span><div className="source-copy"><strong>{name}</strong><small>{detail}</small></div><span className="flow-line"><i style={{ '--delay': `${index * 180}ms` }} /></span><span className={`source-state${status === 'Unavailable' ? ' warning' : ''}`}><Icon name={status === 'Unavailable' ? 'close' : 'check'} size={14} />{status}</span></div>)}</div><div className="collection-summary"><div><strong>4</strong><span>Public sources</span></div><div><strong>5</strong><span>Evidence classes</span></div><div><strong>{result.warnings.length}</strong><span>Collection warnings</span></div></div></section>
+  return <section className="evidence-panel collection-panel"><SectionHeader index="04" title="Collection overview" source="LIVE SOURCE STATUS" /><div className="collection-flow">{sources.map(([icon, name, status, detail], index) => <div className="source-row" key={name}><span className="source-icon"><Icon name={icon} /></span><div className="source-copy"><strong>{name}</strong><small>{detail}</small></div><span className="flow-line"><i style={{ '--delay': `${index * 180}ms` }} /></span><span className={`source-state${status === 'Unavailable' ? ' warning' : ''}`}><Icon name={status === 'Unavailable' ? 'close' : 'check'} size={14} />{status}</span></div>)}</div><div className="collection-summary"><div><strong>4</strong><span>Public sources</span></div><div><strong>6</strong><span>Evidence classes</span></div><div><strong>{result.warnings.length}</strong><span>Collection warnings</span></div></div></section>
 }
 
 function CapturePanel({ result }) {
@@ -138,11 +150,11 @@ function CapturePanel({ result }) {
 }
 
 function Sources({ warnings }) {
-  return <details className="sources" id="methodology" open><summary><span><Icon name="file" />Sources &amp; legal caveats</span><small>Public-source methodology</small></summary><div className="sources-body"><p>SiteSummons makes passive browser requests to public RDAP, Google DNS-over-HTTPS, IPWhois, and Thum.io endpoints. The submitted URL is shared with those providers to produce this report.</p><p>Results may be incomplete, cached, or change over time. This is not legal advice and does not establish identity, ownership, infringement, or admissibility. Preserve original files and consult counsel before taking action.</p>{warnings.length ? <ul>{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}</div></details>
+  return <details className="sources" id="methodology" open><summary><span><Icon name="file" />Sources &amp; legal caveats</span><small>Public-source methodology</small></summary><div className="sources-body"><p>SiteSummons makes passive browser requests to public RDAP, Google DNS-over-HTTPS, GeoJS, and Thum.io endpoints. Domain and IP registration are sourced from RDAP; GeoJS supplies approximate IP location. The submitted URL and resolved IP are shared with those providers to produce this report.</p><p>Results may be incomplete, cached, or change over time. IP allocation country and estimated location are not proof of an operator’s identity or physical location. This is not legal advice. Preserve original files and consult counsel before taking action.</p>{warnings.length ? <ul>{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}</div></details>
 }
 
 function Report({ result, loading, selectedDns, onDnsChange }) {
-  return <main className={`report${loading ? ' is-refreshing' : ''}`} aria-busy={loading}><ResultIdentity result={result} loading={loading} /><SummaryRail result={result} /><div className="evidence-workspace"><RegistrationSection registration={result.registration} /><DnsSection dns={result.dns} selectedType={selectedDns} onTypeChange={onDnsChange} /><NetworkPanel geo={result.geo} ip={result.resolvedIp} /><CollectionOverview result={result} /><CapturePanel key={result.screenshotUrl || result.target.url} result={result} /></div><Sources warnings={result.warnings} /></main>
+  return <main className={`report${loading ? ' is-refreshing' : ''}`} aria-busy={loading}><ResultIdentity result={result} loading={loading} /><SummaryRail result={result} /><div className="evidence-workspace"><RegistrationSection registration={result.registration} /><DnsSection dns={result.dns} selectedType={selectedDns} onTypeChange={onDnsChange} /><NetworkPanel ip={result.resolvedIp} registration={result.ipRegistration} /><CollectionOverview result={result} /><CapturePanel key={result.screenshotUrl || result.target.url} result={result} /><GeoPanel geo={result.geo} /><EnforcementContactPanel registration={result.ipRegistration} /></div><Sources warnings={result.warnings} /></main>
 }
 
 function App() {

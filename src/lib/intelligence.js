@@ -125,12 +125,19 @@ function vcardValue(entity, property) {
   return rows.find((row) => row[0] === property)?.[3] ?? null
 }
 
+function vcardValues(entity, property) {
+  const rows = entity?.vcardArray?.[1]
+  if (!Array.isArray(rows)) return []
+  return rows.filter((row) => row[0] === property).map((row) => row[3]).filter(Boolean)
+}
+
 function findEntity(payload, role) {
   return payload.entities?.find((entity) => entity.roles?.includes(role)) ?? null
 }
 
 function entityName(entity) {
-  return vcardValue(entity, 'fn') || vcardValue(entity, 'org') || entity?.handle || null
+  const value = vcardValue(entity, 'fn') || vcardValue(entity, 'org') || entity?.handle || null
+  return Array.isArray(value) ? value.filter(Boolean).join(' ') : value
 }
 
 function entityCountry(entity) {
@@ -162,23 +169,89 @@ async function fetchRegistration(hostname, signal) {
   }
 }
 
-async function fetchGeo(ip, signal) {
-  const payload = await fetchJson(`https://ipwho.is/${encodeURIComponent(ip)}`, signal)
-  if (payload.success === false) throw new Error(payload.message || 'Location lookup failed')
+function findEntityByRoles(payload, roles) {
+  const queue = [...(payload.entities ?? [])]
+  while (queue.length) {
+    const entity = queue.shift()
+    if (entity.roles?.some((role) => roles.includes(role))) return entity
+    queue.push(...(entity.entities ?? []))
+  }
+  return null
+}
+
+function formatCidr(payload) {
+  const cidr = payload.cidr0_cidrs?.[0]
+  if (!cidr) return null
+  const prefix = cidr.v4prefix || cidr.v6prefix
+  return prefix && cidr.length != null ? `${prefix}/${cidr.length}` : null
+}
+
+function registryName(payload) {
+  if (payload.port43) return payload.port43.replace(/^whois\./, '').split('.')[0].toUpperCase()
+  const href = payload.links?.find((link) => link.rel === 'self')?.href
+  let host = ''
+  try {
+    host = href ? new URL(href).hostname : ''
+  } catch {
+    host = ''
+  }
+  const known = [['arin', 'ARIN'], ['ripe', 'RIPE NCC'], ['apnic', 'APNIC'], ['lacnic', 'LACNIC'], ['afrinic', 'AFRINIC']]
+  return known.find(([needle]) => host.includes(needle))?.[1] || 'Not available'
+}
+
+export function parseIpRdap(payload, ip) {
+  const owner = findEntityByRoles(payload, ['registrant', 'administrative', 'technical'])
+  const abuse = findEntityByRoles(payload, ['abuse'])
+  const abuseEmails = vcardValues(abuse, 'email')
+  const abusePhones = vcardValues(abuse, 'tel').map((value) => typeof value === 'string' ? value.replace(/^tel:/, '') : value)
+
+  return {
+    ip,
+    name: payload.name || payload.handle || 'Not publicly listed',
+    handle: payload.handle || null,
+    cidr: formatCidr(payload),
+    startAddress: payload.startAddress || null,
+    endAddress: payload.endAddress || null,
+    ipVersion: payload.ipVersion || null,
+    type: payload.type || 'Not publicly listed',
+    country: payload.country || 'Not publicly listed',
+    registry: registryName(payload),
+    owner: entityName(owner) || 'Not publicly listed',
+    status: payload.status ?? [],
+    registered: eventDate(payload, 'registration'),
+    updated: eventDate(payload, 'last changed') || eventDate(payload, 'last update of RDAP database'),
+    abuseName: entityName(abuse) || 'Not publicly listed',
+    abuseEmails,
+    abusePhones,
+  }
+}
+
+async function fetchIpRegistration(ip, signal) {
+  const payload = await fetchJson(`https://rdap.org/ip/${encodeURIComponent(ip)}`, signal)
+  return parseIpRdap(payload, ip)
+}
+
+export function parseGeoJs(payload, ip) {
+  if (payload.error) throw new Error(payload.error)
 
   return {
     ip: payload.ip || ip,
     city: payload.city || 'Not available',
     region: payload.region || 'Not available',
     country: payload.country || 'Not available',
-    countryCode: payload.country_code || '',
-    latitude: payload.latitude,
-    longitude: payload.longitude,
-    timezone: payload.timezone?.id || 'Not available',
-    utc: payload.timezone?.utc || '',
-    asn: payload.connection?.asn ? `AS${payload.connection.asn}` : 'Not available',
-    organization: payload.connection?.org || payload.connection?.isp || 'Not available',
+    countryCode: payload.country_code || payload.country_code3 || '',
+    latitude: payload.latitude != null ? Number(payload.latitude) : null,
+    longitude: payload.longitude != null ? Number(payload.longitude) : null,
+    timezone: payload.timezone || 'Not available',
+    accuracy: payload.accuracy != null ? `${payload.accuracy} km` : 'Not published',
+    asn: payload.asn ? `${String(payload.asn).toUpperCase().startsWith('AS') ? '' : 'AS'}${payload.asn}` : 'Not available',
+    organization: payload.organization_name || payload.organization || 'Not available',
   }
+}
+
+async function fetchGeo(ip, signal) {
+  const payload = await fetchJson(`https://get.geojs.io/v1/ip/geo/${encodeURIComponent(ip)}.json`, signal)
+  return parseGeoJs(payload, ip)
 }
 
 function settledValue(result, fallback) {
@@ -206,10 +279,12 @@ export async function analyzeUrl(input, { signal } = {}) {
   }
 
   const geoRequest = resolvedIp ? fetchGeo(resolvedIp, signal) : Promise.resolve(null)
-  const [otherDnsResults, registrationResult, geoResult] = await Promise.all([
+  const ipRegistrationRequest = resolvedIp ? fetchIpRegistration(resolvedIp, signal) : Promise.resolve(null)
+  const [otherDnsResults, registrationResult, geoResult, ipRegistrationResult] = await Promise.all([
     Promise.allSettled(otherDnsRequests),
     Promise.allSettled([registrationRequest]).then(([result]) => result),
     Promise.allSettled([geoRequest]).then(([result]) => result),
+    Promise.allSettled([ipRegistrationRequest]).then(([result]) => result),
   ])
 
   const dns = { A: aRecords }
@@ -220,7 +295,8 @@ export async function analyzeUrl(input, { signal } = {}) {
   const warnings = []
   if (aResult.status === 'rejected') warnings.push('A records could not be read.')
   if (registrationResult.status === 'rejected') warnings.push('Registration data was unavailable.')
-  if (geoResult.status === 'rejected') warnings.push('IP location data was unavailable.')
+  if (geoResult.status === 'rejected') warnings.push('Estimated IP location data was unavailable.')
+  if (ipRegistrationResult.status === 'rejected') warnings.push('IP registration data was unavailable.')
   otherDnsResults.forEach((result, index) => {
     if (result.status === 'rejected') warnings.push(`${DNS_TYPES[index + 1]} records could not be read.`)
   })
@@ -232,6 +308,7 @@ export async function analyzeUrl(input, { signal } = {}) {
     registration: settledValue(registrationResult, null),
     dns,
     geo: settledValue(geoResult, null),
+    ipRegistration: settledValue(ipRegistrationResult, null),
     screenshotUrl: resolvedIp ? makeScreenshotUrl(target.url) : null,
     warnings,
   }

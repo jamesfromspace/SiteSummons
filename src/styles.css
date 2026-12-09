@@ -152,14 +152,15 @@ svg { display: block; }
 .summary-item span { display: block; margin-bottom: 11px; color: var(--dim); font: 8px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .summary-item strong { display: block; overflow: hidden; color: #e0e5e8; font: 500 12px/1.25 var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 
-.evidence-workspace { display: grid; grid-template-columns: minmax(0, .96fr) minmax(420px, 1.04fr); grid-template-areas: 'domain collection' 'dns collection' 'network capture'; align-items: start; border-bottom: 1px solid var(--line); }
+.evidence-workspace { display: grid; grid-template-columns: minmax(0, .96fr) minmax(420px, 1.04fr); grid-template-areas: 'domain collection' 'dns collection' 'network capture' 'geo contact'; align-items: start; border-bottom: 1px solid var(--line); }
 .evidence-panel { min-width: 0; border-bottom: 1px solid var(--line); }
-.evidence-panel:nth-last-child(-n+2) { border-bottom: 0; }
 .domain-panel { grid-area: domain; border-right: 1px solid var(--line); }
 .dns-panel { grid-area: dns; border-right: 1px solid var(--line); }
 .network-panel { grid-area: network; border-right: 1px solid var(--line); }
 .collection-panel { grid-area: collection; }
 .capture-panel { grid-area: capture; }
+.geo-panel { grid-area: geo; border-right: 1px solid var(--line); border-bottom: 0; }
+.contact-panel { grid-area: contact; border-bottom: 0; }
 .section-header { min-height: 64px; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 0 18px; border-bottom: 1px solid var(--line); }
 .section-index { font: 500 9px/1 var(--mono); color: var(--blue); }
 .section-header h3 { margin: 0; font-size: 14px; font-weight: 500; letter-spacing: .005em; }
@@ -169,6 +170,8 @@ svg { display: block; }
 .data-row:last-child { border-bottom: 0; }
 .data-row dt { color: #68717a; font: 8px/1.3 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
 .data-row dd { overflow-wrap: anywhere; margin: 0; color: #d4d9dd; font: 10px/1.5 var(--mono); }
+.network-panel .data-row { min-height: 36px; }
+.evidence-caveat { margin: -2px 18px 16px; padding-left: 10px; border-left: 1px solid var(--cyan); color: #69727b; font: 8px/1.55 var(--mono); }
 
 .dns-tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); }
 .dns-tabs button { position: relative; height: 46px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 0; border-right: 1px solid #1b1f23; background: transparent; color: #68717a; font: 9px var(--mono); cursor: pointer; }
@@ -261,9 +264,9 @@ footer strong { color: #929aa2; font-size: 9px; }
   .mobile-brand strong { font-size: 13px; }
   .passive-status { font-size: 8px; }
   .topbar-actions button { display: none; }
-  .evidence-workspace { grid-template-columns: 1fr; grid-template-areas: 'collection' 'domain' 'dns' 'network' 'capture'; }
-  .domain-panel, .dns-panel, .network-panel { border-right: 0; }
-  .evidence-panel:nth-last-child(-n+2) { border-bottom: 1px solid var(--line); }
+  .evidence-workspace { grid-template-columns: 1fr; grid-template-areas: 'collection' 'domain' 'dns' 'network' 'geo' 'contact' 'capture'; }
+  .domain-panel, .dns-panel, .network-panel, .geo-panel { border-right: 0; }
+  .geo-panel, .contact-panel { border-bottom: 1px solid var(--line); }
   .capture-panel { border-bottom: 0 !important; }
 }
 
@@ -288,6 +291,7 @@ footer strong { color: #929aa2; font-size: 9px; }
   .section-header { min-height: 59px; grid-template-columns: 28px minmax(0, 1fr); padding: 0 13px; }
   .source-tag { display: none; }
   .data-rows { padding: 4px 13px 12px; }
+  .evidence-caveat { margin-right: 13px; margin-left: 13px; }
   .data-row { grid-template-columns: 104px minmax(0, 1fr); gap: 9px; }
   .source-row { min-height: 64px; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; }
   .flow-line { display: none; }

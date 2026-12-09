@@ -26,6 +26,31 @@ async function installMocks(page) {
     const url = new URL(route.request().url())
 
     if (url.hostname === 'rdap.org') {
+      if (url.pathname.startsWith('/ip/')) {
+        return route.fulfill({
+          contentType: 'application/rdap+json',
+          body: JSON.stringify({
+            handle: 'NET-93-184-216-0-1',
+            name: 'EDGECAST-NETBLK-03',
+            startAddress: '93.184.216.0',
+            endAddress: '93.184.216.255',
+            ipVersion: 'v4',
+            type: 'DIRECT ALLOCATION',
+            country: 'US',
+            port43: 'whois.arin.net',
+            cidr0_cidrs: [{ v4prefix: '93.184.216.0', length: 24 }],
+            status: ['active'],
+            events: [
+              { eventAction: 'registration', eventDate: '2008-06-02T00:00:00Z' },
+              { eventAction: 'last changed', eventDate: '2025-03-04T00:00:00Z' },
+            ],
+            entities: [
+              { roles: ['registrant'], vcardArray: ['vcard', [['fn', {}, 'text', 'Edgecast Inc.']]] },
+              { roles: ['abuse'], vcardArray: ['vcard', [['fn', {}, 'text', 'Network Abuse Desk'], ['email', {}, 'text', 'abuse@example.net'], ['tel', {}, 'uri', 'tel:+1-555-0100']]] },
+            ],
+          }),
+        })
+      }
       return route.fulfill({
         contentType: 'application/rdap+json',
         body: JSON.stringify({
@@ -50,11 +75,10 @@ async function installMocks(page) {
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ Status: 0, Answer: dnsAnswers[type] ?? [] }) })
     }
 
-    if (url.hostname === 'ipwho.is') {
+    if (url.hostname === 'get.geojs.io') {
       return route.fulfill({
         contentType: 'application/json',
         body: JSON.stringify({
-          success: true,
           ip: '93.184.216.34',
           city: 'Los Angeles',
           region: 'California',
@@ -62,8 +86,10 @@ async function installMocks(page) {
           country_code: 'US',
           latitude: 34.05,
           longitude: -118.24,
-          timezone: { id: 'America/Los_Angeles', utc: '-08:00' },
-          connection: { asn: 15133, org: 'Edgecast Networks' },
+          timezone: 'America/Los_Angeles',
+          accuracy: 20,
+          asn: 15133,
+          organization_name: 'Edgecast Networks',
         }),
       })
     }
@@ -72,7 +98,7 @@ async function installMocks(page) {
       return route.fulfill({ contentType: 'image/svg+xml', body: screenshotMock })
     }
 
-    if (url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) return route.abort()
+    if (url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) return route.fulfill({ contentType: 'text/css', body: '' })
     return route.continue()
   })
 }
@@ -80,9 +106,17 @@ async function installMocks(page) {
 async function capture(browser, name, viewport) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: 'dark' })
   const page = await context.newPage()
+  const consoleErrors = []
+  page.on('console', (message) => {
+    if (['error', 'warning'].includes(message.type())) consoleErrors.push(`${message.type()}: ${message.text()}`)
+  })
   await installMocks(page)
   await page.goto('http://127.0.0.1:3000/', { waitUntil: 'domcontentloaded' })
   await page.locator('.result-state').filter({ hasText: 'Analysis complete' }).waitFor()
+  const networkText = await page.locator('.evidence-workspace').textContent()
+  for (const expected of ['IP registration', 'ARIN', '93.184.216.0/24', 'Published enforcement contacts', 'abuse@example.net', 'Estimated IP location', '20 km']) {
+    if (!networkText.includes(expected)) throw new Error(`${name}: missing network evidence: ${expected}`)
+  }
   await page.getByRole('tab', { name: /^TXT/ }).click()
   const selected = await page.getByRole('tab', { name: /^TXT/ }).getAttribute('aria-selected')
   if (selected !== 'true') throw new Error(`${name}: DNS tab did not switch`)
@@ -96,6 +130,7 @@ async function capture(browser, name, viewport) {
   if (!metrics.reportVisible || metrics.scrollWidth > metrics.clientWidth) {
     throw new Error(`${name}: responsive overflow ${JSON.stringify(metrics)}`)
   }
+  if (consoleErrors.length) throw new Error(`${name}: console errors ${JSON.stringify(consoleErrors)}`)
 
   if (name === 'mobile') {
     await page.getByRole('button', { name: 'Open navigation' }).click()

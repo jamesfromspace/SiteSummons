@@ -4,9 +4,10 @@ SiteSummons is a static, browser-based URL evidence report designed for GitHub P
 
 ## What it collects
 
-- Domain registration through RDAP (the modern web-accessible replacement for legacy WHOIS)
+- Domain registration plus IP allocation and abuse-contact records through RDAP
 - A, AAAA, MX, NS, and TXT records through DNS-over-HTTPS
-- Resolved IP, ASN, organization, approximate city/region/country, timezone, and coordinates
+- Resolved IP, network range, RIR, allocation owner/type/country, status, and published abuse contacts
+- GeoJS-estimated ASN, organization, city/region/country, timezone, accuracy radius, and coordinates
 - A full-page website capture with open and download actions
 - Shareable report URLs using the `?url=` query parameter
 
@@ -43,11 +44,11 @@ The Vite build uses relative asset paths, so it works both at `username.github.i
 
 The browser sends the entered hostname or URL to these public providers:
 
-- [RDAP.org](https://www.rdap.org/) for registration records
+- [RDAP.org](https://www.rdap.org/) for domain and IP registration records
 - [Google Public DNS](https://developers.google.com/speed/public-dns/docs/doh) for DNS records
-- [IPWhois](https://ipwhois.io/) for IP-location metadata
+- [GeoJS](https://www.geojs.io/) for approximate IP-location metadata
 - [Thum.io](https://www.thum.io/) for page captures
 
 These providers have their own availability, rate limits, retention practices, and terms. Results can be cached, incomplete, or stale. IP geolocation describes an approximate network location—not a person’s location. For sensitive, high-volume, or commercial use, put provider calls behind a backend you control and review each provider’s terms.
 
-Legacy raw WHOIS is not included because GitHub Pages cannot open WHOIS TCP/43 connections. RDAP provides structured registration data over HTTPS without requiring a private backend.
+Legacy raw WHOIS is not included because GitHub Pages cannot open WHOIS TCP/43 connections. RDAP provides structured domain and IP allocation data over HTTPS without requiring a private backend.
