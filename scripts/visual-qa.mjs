@@ -78,14 +78,15 @@ async function installMocks(page) {
 }
 
 async function capture(browser, name, viewport) {
-  const context = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: 'light' })
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: 'dark' })
   const page = await context.newPage()
   await installMocks(page)
   await page.goto('http://127.0.0.1:3000/', { waitUntil: 'domcontentloaded' })
-  await page.getByText('Analysis complete', { exact: true }).waitFor()
+  await page.locator('.result-state').filter({ hasText: 'Analysis complete' }).waitFor()
   await page.getByRole('tab', { name: /^TXT/ }).click()
   const selected = await page.getByRole('tab', { name: /^TXT/ }).getAttribute('aria-selected')
   if (selected !== 'true') throw new Error(`${name}: DNS tab did not switch`)
+  await page.getByRole('tab', { name: /^MX/ }).click()
 
   const metrics = await page.evaluate(() => ({
     clientWidth: document.documentElement.clientWidth,
@@ -95,6 +96,17 @@ async function capture(browser, name, viewport) {
   if (!metrics.reportVisible || metrics.scrollWidth > metrics.clientWidth) {
     throw new Error(`${name}: responsive overflow ${JSON.stringify(metrics)}`)
   }
+
+  if (name === 'mobile') {
+    await page.getByRole('button', { name: 'Open navigation' }).click()
+    if (!(await page.locator('.sidebar').getAttribute('class')).includes('open')) {
+      throw new Error('mobile: navigation drawer did not open')
+    }
+    await page.keyboard.press('Escape')
+  }
+
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.waitForTimeout(200)
 
   await page.screenshot({ path: `/tmp/sitesummons-${name}.png`, fullPage: true })
   await context.close()

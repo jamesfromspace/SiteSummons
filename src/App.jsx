@@ -1,408 +1,148 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { analyzeUrl, DNS_TYPES, parseMxValue } from './lib/intelligence.js'
 
-const THEME_STORAGE_KEY = 'sitesummons:theme:v1'
-
-function ArrowUpRightIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M5 15 15 5M7 5h8v8" />
-    </svg>
-  )
+const ICONS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/>',
+  database: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  network: '<circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 11 10-5M7 13l10 5"/>',
+  camera: '<path d="M4 7h4l2-3h4l2 3h4v12H4V7Z"/><circle cx="12" cy="13" r="3"/>',
+  book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a3 3 0 0 0-3-3H4V4Zm16 0h-4a3 3 0 0 0-3 3v13a3 3 0 0 1 3-3h4V4Z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.7 5.5 3.7 9S14.5 18.5 12 21M12 3C9.5 5.5 8.3 8.5 8.3 12S9.5 18.5 12 21"/>',
+  file: '<path d="M6 2h8l4 4v16H6V2Z"/><path d="M14 2v5h5M9 12h6M9 16h6"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  close: '<path d="m5 5 14 14M19 5 5 19"/>',
+  arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+  external: '<path d="M14 4h6v6M20 4 10 14"/><path d="M18 13v7H4V6h7"/>',
+  download: '<path d="M12 3v12m0 0 5-5m-5 5-5-5M5 21h14"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
 }
 
-function DownloadIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M10 3v10m0 0 4-4m-4 4L6 9M4 16h12" />
-    </svg>
-  )
+function Icon({ name, size = 18 }) {
+  return <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />
 }
 
-function PinIcon() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M10 18s6-5 6-11a6 6 0 1 0-12 0c0 6 6 11 6 11Z" />
-      <circle cx="10" cy="7" r="2" />
-    </svg>
-  )
-}
-
-function SunIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-    </svg>
-  )
-}
-
-function MoonIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M20 15.4A8 8 0 0 1 8.6 4 8.2 8.2 0 1 0 20 15.4Z" />
-    </svg>
-  )
+function LogoMark() {
+  return <span className="logo-mark" aria-hidden="true"><span /><span /></span>
 }
 
 function formatDate(value) {
   if (!value) return 'Not publicly listed'
   const parsed = new Date(value)
   if (Number.isNaN(parsed.getTime())) return value
-  return new Intl.DateTimeFormat('en', { year: 'numeric', month: 'short', day: '2-digit' }).format(parsed)
+  return new Intl.DateTimeFormat('en', { year: 'numeric', month: 'short', day: '2-digit', timeZone: 'UTC' }).format(parsed)
 }
 
-function formatCheckedAt(value) {
-  if (!value) return 'Checked moments ago'
-  return `Checked ${new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(new Date(value))}`
+function Sidebar({ open, onClose, onNewLookup }) {
+  const items = [
+    ['search', 'New investigation', '#lookup'],
+    ['database', 'Domain record', '#domain-record'],
+    ['layers', 'DNS evidence', '#dns-evidence'],
+    ['network', 'Network context', '#network-context'],
+    ['camera', 'Page capture', '#page-capture'],
+    ['book', 'Sources & caveats', '#methodology'],
+  ]
+  return <>
+    <button className={`nav-scrim${open ? ' open' : ''}`} type="button" aria-label="Close navigation" onClick={onClose} />
+    <aside className={`sidebar${open ? ' open' : ''}`} aria-label="Investigation navigation">
+      <div className="brand"><LogoMark /><div><strong>SiteSummons</strong><span>URL evidence intelligence</span></div></div>
+      <button className="sidebar-close" type="button" onClick={onClose} aria-label="Close navigation"><Icon name="close" /></button>
+      <div className="nav-label">Investigation</div>
+      <nav>{items.map(([icon, label, href], index) => <a key={label} className={`sidebar-link${index === 0 ? ' active' : ''}`} href={href} onClick={(event) => { onClose(); if (index === 0) { event.preventDefault(); onNewLookup() } }}><Icon name={icon} /><span>{label}</span>{index === 0 ? <i /> : null}</a>)}</nav>
+      <div className="sidebar-status"><span className="pulse-dot" /><div><strong>Collection systems</strong><span>4 public sources online</span></div></div>
+      <div className="sidebar-footer"><span>Passive collection only</span><small>No active scanning</small></div>
+    </aside>
+  </>
 }
 
-function Header({ theme, onThemeChange, onNewLookup }) {
-  return (
-    <header className="site-header">
-      <a className="wordmark" href="#top" aria-label="SiteSummons home">SiteSummons</a>
-      <span className="header-rule" aria-hidden="true" />
-      <nav aria-label="Primary navigation">
-        <button type="button" className="nav-link active" onClick={onNewLookup}>New lookup</button>
-        <a className="nav-link" href="#methodology">Methodology</a>
-      </nav>
-      <button
-        className="theme-toggle"
-        type="button"
-        aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-        onClick={onThemeChange}
-      >
-        {theme === 'light' ? <SunIcon /> : <MoonIcon />}
-      </button>
-    </header>
-  )
-}
-
-function LoadingDots() {
-  return (
-    <span className="loading-dots" aria-hidden="true">
-      <i />
-      <i />
-      <i />
-    </span>
-  )
+function TopBar({ onMenu, paused, onPause }) {
+  return <header className="topbar">
+    <button className="menu-button" type="button" onClick={onMenu} aria-label="Open navigation"><Icon name="menu" /></button>
+    <div className="mobile-brand"><LogoMark /><strong>SiteSummons</strong></div>
+    <div className="command-title"><LogoMark /><span>Evidence Command Center</span></div>
+    <div className="topbar-actions"><span className="passive-status"><i />Passive collection</span><button type="button" aria-label={paused ? 'Resume activity indicators' : 'Pause activity indicators'} onClick={onPause}><Icon name="settings" /></button></div>
+  </header>
 }
 
 function LookupForm({ value, onChange, onSubmit, loading, error, inputRef }) {
-  return (
-    <section className="lookup" id="lookup" aria-labelledby="lookup-title">
-      <h1 id="lookup-title">Build the record behind a URL.</h1>
-      <p className="lookup-intro">Assemble public registration, DNS, mail, hosting, and page evidence for investigation and enforcement.</p>
-      <form className="lookup-form" onSubmit={onSubmit}>
-        <label className="sr-only" htmlFor="target-url">Public URL</label>
-        <input
-          id="target-url"
-          ref={inputRef}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          type="text"
-          inputMode="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck="false"
-          placeholder="https://example.com"
-          aria-describedby={error ? 'lookup-error' : 'lookup-note'}
-        />
-        <button className="primary-button" type="submit" disabled={loading}>
-          {loading ? 'Analyzing…' : 'Analyze URL'}
-        </button>
-        <div className="lookup-note" id="lookup-note">
-          <LoadingDots />
-          <span>Public sources only · No active scanning</span>
-        </div>
-      </form>
-      {error ? <p className="form-error" id="lookup-error" role="alert">{error}</p> : null}
-      {loading ? <p className="loading-status" role="status">Reading public registry, DNS, and host sources…</p> : null}
-    </section>
-  )
+  return <section className="lookup" id="lookup" aria-labelledby="lookup-title">
+    <p className="eyebrow">Public-source URL intelligence</p>
+    <h1 id="lookup-title">Assemble the record behind a URL.</h1>
+    <p className="lookup-intro">Assemble public registration, DNS, hosting, and page evidence for investigation and enforcement.</p>
+    <form className="lookup-form" onSubmit={onSubmit}>
+      <label className="url-field" htmlFor="target-url"><Icon name="globe" /><input id="target-url" ref={inputRef} value={value} onChange={(event) => onChange(event.target.value)} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck="false" placeholder="https://example.com" aria-describedby={error ? 'lookup-error' : 'lookup-note'} />{value ? <button type="button" onClick={() => { onChange(''); inputRef.current?.focus() }} aria-label="Clear URL"><Icon name="close" size={15} /></button> : null}</label>
+      <button className="analyze-button" type="submit" disabled={loading}><span>{loading ? 'Analyzing…' : 'Analyze URL'}</span><Icon name="arrow" /></button>
+    </form>
+    <div className="lookup-meta" id="lookup-note"><span><i />4 public sources available</span><span>RDAP · DNS · IPWHO.IS · THUM.IO</span></div>
+    {error ? <p className="form-error" id="lookup-error" role="alert">{error}</p> : null}
+  </section>
 }
 
-function StatusLine({ result, loading }) {
-  return (
-    <div className="status-line" aria-live="polite">
-      <span className="status-accent" aria-hidden="true" />
-      <h2>{result.target.hostname}</h2>
-      <span className="status-divider" aria-hidden="true" />
-      <span className={`status-chip${loading ? ' is-loading' : ''}`}>
-        <span className="status-dot" />
-        {loading ? 'Refreshing analysis' : 'Analysis complete'}
-      </span>
-      <span className="status-divider" aria-hidden="true" />
-      <span className="checked-time">{formatCheckedAt(result.checkedAt)}</span>
-    </div>
-  )
+function ResultIdentity({ result, loading }) {
+  return <div className="result-identity" aria-live="polite"><div><span className="target-icon"><Icon name="globe" /></span><div><p>Target domain</p><h2>{result.target.hostname}</h2></div></div><div className="result-state"><span className={`state-dot${loading ? ' loading' : ''}`} />{loading ? 'Refreshing analysis' : 'Analysis complete'}<small>Checked moments ago</small></div></div>
 }
 
 function SummaryRail({ result }) {
-  const registrar = result.registration?.registrar ?? 'Not available'
-  const ip = result.resolvedIp ?? 'Not resolved'
-  const country = result.geo ? `${result.geo.country}${result.geo.countryCode ? ` (${result.geo.countryCode})` : ''}` : 'Not available'
   const mx = result.dns.MX?.[0] ? parseMxValue(result.dns.MX[0].value).exchange : 'No MX record'
-
-  const items = [
-    ['Registrar', registrar],
-    ['IP address', ip],
-    ['Country', country],
-    ['Mail provider', mx],
-  ]
-
-  return (
-    <div className="summary-rail">
-      {items.map(([label, value]) => (
-        <div className="summary-item" key={label}>
-          <span>{label}</span>
-          <strong title={value}>{value}</strong>
-        </div>
-      ))}
-    </div>
-  )
+  const country = result.geo ? `${result.geo.country}${result.geo.countryCode ? ` · ${result.geo.countryCode}` : ''}` : 'Not available'
+  const items = [['Registrar', result.registration?.registrar ?? 'Not available'], ['IP address', result.resolvedIp ?? 'Not resolved'], ['Jurisdiction', country], ['Mail route', mx]]
+  return <div className="summary-rail">{items.map(([label, value], index) => <div className="summary-item" key={label}><span>0{index + 1} / {label}</span><strong title={value}>{value}</strong></div>)}</div>
 }
 
-function EvidenceTitle({ title, description, source }) {
-  return (
-    <div className="evidence-title">
-      <div>
-        <h3>{title}</h3>
-        <p>{description}</p>
-      </div>
-      <span className="source-label">Source: {source}</span>
-    </div>
-  )
+function SectionHeader({ index, title, source }) {
+  return <div className="section-header"><div className="section-index">{index}</div><h3>{title}</h3>{source ? <span className="source-tag">{source}</span> : null}</div>
 }
 
 function DataRows({ rows }) {
-  return (
-    <dl className="data-rows">
-      {rows.map(([label, value]) => (
-        <div className="data-row" key={label}>
-          <dt>{label}</dt>
-          <dd>{value || 'Not publicly listed'}</dd>
-        </div>
-      ))}
-    </dl>
-  )
+  return <dl className="data-rows">{rows.map(([label, value]) => <div className="data-row" key={label}><dt>{label}</dt><dd>{value || 'Not publicly listed'}</dd></div>)}</dl>
 }
 
 function RegistrationSection({ registration }) {
-  const rows = registration
-    ? [
-        ['Registrar', registration.registrar],
-        ['Created', formatDate(registration.created)],
-        ['Updated', formatDate(registration.updated)],
-        ['Expires', formatDate(registration.expires)],
-        ['Registrant country', registration.registrantCountry],
-        ['Nameservers', registration.nameservers.join(', ') || 'Not publicly listed'],
-      ]
-    : [
-        ['Registration', 'RDAP registration data was not available for this target.'],
-      ]
-
-  return (
-    <section className="evidence-section registration-section">
-      <EvidenceTitle
-        title="Registration"
-        description="Domain registration details from public RDAP/WHOIS records."
-        source="RDAP / WHOIS"
-      />
-      <DataRows rows={rows} />
-    </section>
-  )
+  const rows = registration ? [['Registrar', registration.registrar], ['Created', formatDate(registration.created)], ['Updated', formatDate(registration.updated)], ['Expires', formatDate(registration.expires)], ['Registrant country', registration.registrantCountry], ['Nameservers', registration.nameservers.join(', ') || 'Not publicly listed']] : [['Registration', 'RDAP registration data was not available.']]
+  return <section className="evidence-panel domain-panel" id="domain-record"><SectionHeader index="01" title="Domain record" source="RDAP / WHOIS" /><DataRows rows={rows} /></section>
 }
 
 function DnsTable({ type, records }) {
-  if (!records.length) {
-    return <div className="empty-row">No public {type} records were returned.</div>
-  }
-
-  if (type === 'MX') {
-    return (
-      <div className="table-wrap">
-        <table>
-          <thead><tr><th>Preference</th><th>Exchange</th><th>TTL</th></tr></thead>
-          <tbody>
-            {records.map((record, index) => {
-              const mx = parseMxValue(record.value)
-              return <tr key={`${record.value}-${index}`}><td>{mx.preference}</td><td>{mx.exchange}</td><td>{record.ttl}s</td></tr>
-            })}
-          </tbody>
-        </table>
-      </div>
-    )
-  }
-
+  if (!records.length) return <div className="empty-row">No public {type} records were returned.</div>
+  if (type === 'MX') return <div className="table-wrap"><table><thead><tr><th>Pref.</th><th>Exchange</th><th>TTL</th></tr></thead><tbody>{records.map((record, index) => { const mx = parseMxValue(record.value); return <tr key={`${record.value}-${index}`}><td>{mx.preference}</td><td>{mx.exchange}</td><td>{record.ttl}s</td></tr> })}</tbody></table></div>
   const heading = type === 'A' || type === 'AAAA' ? 'Address' : type === 'NS' ? 'Nameserver' : 'Value'
-  return (
-    <div className="table-wrap">
-      <table>
-        <thead><tr><th>{heading}</th><th>TTL</th></tr></thead>
-        <tbody>
-          {records.map((record, index) => (
-            <tr key={`${record.value}-${index}`}><td>{record.value.replace(/\.$/, '')}</td><td>{record.ttl}s</td></tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
+  return <div className="table-wrap"><table><thead><tr><th>{heading}</th><th>TTL</th></tr></thead><tbody>{records.map((record, index) => <tr key={`${record.value}-${index}`}><td>{record.value.replace(/\.$/, '')}</td><td>{record.ttl}s</td></tr>)}</tbody></table></div>
 }
 
-function DnsSection({ dns, hostname, selectedType, onTypeChange }) {
-  return (
-    <section className="evidence-section dns-section">
-      <EvidenceTitle
-        title="DNS records"
-        description={`Public DNS records for ${hostname}.`}
-        source="DNS (public resolver)"
-      />
-      <div className="dns-content">
-        <div className="dns-tabs" role="tablist" aria-label="DNS record types">
-          {DNS_TYPES.map((type) => (
-            <button
-              key={type}
-              type="button"
-              role="tab"
-              aria-selected={selectedType === type}
-              className={selectedType === type ? 'active' : ''}
-              onClick={() => onTypeChange(type)}
-            >
-              {type}
-              <span>{dns[type]?.length ?? 0}</span>
-            </button>
-          ))}
-        </div>
-        <div role="tabpanel" aria-label={`${selectedType} records`}>
-          <DnsTable type={selectedType} records={dns[selectedType] ?? []} />
-        </div>
-      </div>
-    </section>
-  )
+function DnsSection({ dns, selectedType, onTypeChange }) {
+  return <section className="evidence-panel dns-panel" id="dns-evidence"><SectionHeader index="02" title="DNS evidence" source="PUBLIC RESOLVER" /><div className="dns-tabs" role="tablist" aria-label="DNS record types">{DNS_TYPES.map((type) => <button key={type} type="button" role="tab" aria-selected={selectedType === type} className={selectedType === type ? 'active' : ''} onClick={() => onTypeChange(type)}>{type}<span>{dns[type]?.length ?? 0}</span></button>)}</div><div role="tabpanel" aria-label={`${selectedType} records`}><DnsTable type={selectedType} records={dns[selectedType] ?? []} /></div></section>
 }
 
-function LocationPanel({ geo, ip }) {
-  const rows = geo
-    ? [
-        ['IP address', geo.ip],
-        ['City', geo.city],
-        ['Region', geo.region],
-        ['Country', `${geo.country}${geo.countryCode ? ` (${geo.countryCode})` : ''}`],
-        ['ASN', geo.asn],
-        ['Organization', geo.organization],
-        ['Timezone', `${geo.timezone}${geo.utc ? ` (${geo.utc})` : ''}`],
-        ['Coordinates', geo.latitude != null && geo.longitude != null ? `${geo.latitude}, ${geo.longitude}` : 'Not available'],
-      ]
-    : [['IP address', ip || 'Not resolved'], ['Location', 'Location data was not available.']]
+function NetworkPanel({ geo, ip }) {
+  const rows = geo ? [['IP address', geo.ip], ['City / region', [geo.city, geo.region].filter(Boolean).join(', ')], ['Country', `${geo.country}${geo.countryCode ? ` (${geo.countryCode})` : ''}`], ['ASN', geo.asn], ['Organization', geo.organization], ['Timezone', `${geo.timezone}${geo.utc ? ` · ${geo.utc}` : ''}`]] : [['IP address', ip || 'Not resolved'], ['Location', 'Location data was not available.']]
+  return <section className="evidence-panel network-panel" id="network-context"><SectionHeader index="03" title="Network context" source="IPWHO.IS" /><DataRows rows={rows} /></section>
+}
 
-  return (
-    <section className="split-panel location-panel">
-      <EvidenceTitle title="IP location" description="Hosting and network location derived from the resolved IP address." source="IPWHO.IS" />
-      <DataRows rows={rows} />
-      {geo?.latitude != null ? (
-        <div className="coordinates-field">
-          <PinIcon />
-          <span>{geo.latitude}, {geo.longitude}</span>
-        </div>
-      ) : null}
-    </section>
-  )
+function CollectionOverview({ result }) {
+  const dnsCount = Object.values(result.dns).reduce((sum, records) => sum + records.length, 0)
+  const sources = [
+    ['database', 'Domain registry', result.registration ? 'Collected' : 'Unavailable', result.registration?.registrar || 'RDAP response'],
+    ['layers', 'DNS resolver', `${dnsCount} records`, 'Five record classes'],
+    ['network', 'Network location', result.geo ? 'Collected' : 'Unavailable', result.geo?.organization || result.resolvedIp || 'No host response'],
+    ['camera', 'Page renderer', result.screenshotUrl ? 'Queued' : 'Unavailable', result.target.hostname],
+  ]
+  return <section className="evidence-panel collection-panel"><SectionHeader index="04" title="Collection overview" source="LIVE SOURCE STATUS" /><div className="collection-flow">{sources.map(([icon, name, status, detail], index) => <div className="source-row" key={name}><span className="source-icon"><Icon name={icon} /></span><div className="source-copy"><strong>{name}</strong><small>{detail}</small></div><span className="flow-line"><i style={{ '--delay': `${index * 180}ms` }} /></span><span className={`source-state${status === 'Unavailable' ? ' warning' : ''}`}><Icon name={status === 'Unavailable' ? 'close' : 'check'} size={14} />{status}</span></div>)}</div><div className="collection-summary"><div><strong>4</strong><span>Public sources</span></div><div><strong>5</strong><span>Evidence classes</span></div><div><strong>{result.warnings.length}</strong><span>Collection warnings</span></div></div></section>
 }
 
 function CapturePanel({ result }) {
   const [imageState, setImageState] = useState('loading')
   const [downloading, setDownloading] = useState(false)
-
-  const downloadCapture = async () => {
-    if (!result.screenshotUrl) return
-    setDownloading(true)
-    try {
-      const response = await fetch(result.screenshotUrl)
-      if (!response.ok) throw new Error('Capture download failed')
-      const blob = await response.blob()
-      const objectUrl = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = objectUrl
-      anchor.download = `${result.target.hostname}-capture.png`
-      anchor.click()
-      URL.revokeObjectURL(objectUrl)
-    } catch {
-      window.open(result.screenshotUrl, '_blank', 'noopener,noreferrer')
-    } finally {
-      setDownloading(false)
-    }
-  }
-
-  return (
-    <section className="split-panel capture-panel">
-      <EvidenceTitle title="Full-page capture" description="A full-page screenshot of the resolved public web page." source="THUM.IO" />
-      <div className={`capture-frame ${imageState}`}>
-        {result.screenshotUrl ? (
-          <img
-            src={result.screenshotUrl}
-            alt={`Full-page capture of ${result.target.hostname}`}
-            onLoad={() => setImageState('loaded')}
-            onError={() => setImageState('error')}
-          />
-        ) : null}
-        {imageState === 'loading' ? <span className="capture-message">Generating full-page capture…</span> : null}
-        {imageState === 'error' || !result.screenshotUrl ? <span className="capture-message">Capture unavailable for this target.</span> : null}
-      </div>
-      <div className="capture-actions">
-        <a
-          className={`primary-button button-link${result.screenshotUrl ? '' : ' disabled'}`}
-          href={result.screenshotUrl || undefined}
-          target="_blank"
-          rel="noreferrer"
-          aria-disabled={!result.screenshotUrl}
-        >
-          Open capture <ArrowUpRightIcon />
-        </a>
-        <button className="secondary-button" type="button" onClick={downloadCapture} disabled={!result.screenshotUrl || downloading}>
-          {downloading ? 'Downloading…' : 'Download image'} <DownloadIcon />
-        </button>
-      </div>
-    </section>
-  )
+  const downloadCapture = async () => { if (!result.screenshotUrl) return; setDownloading(true); try { const response = await fetch(result.screenshotUrl); if (!response.ok) throw new Error(); const blob = await response.blob(); const objectUrl = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = objectUrl; anchor.download = `${result.target.hostname}-capture.png`; anchor.click(); URL.revokeObjectURL(objectUrl) } catch { window.open(result.screenshotUrl, '_blank', 'noopener,noreferrer') } finally { setDownloading(false) } }
+  return <section className="evidence-panel capture-panel" id="page-capture"><SectionHeader index="05" title="Page capture" source="THUM.IO" /><div className={`capture-frame ${imageState}`}>{result.screenshotUrl ? <img src={result.screenshotUrl} alt={`Full-page capture of ${result.target.hostname}`} onLoad={() => setImageState('loaded')} onError={() => setImageState('error')} /> : null}{imageState === 'loading' ? <span>Generating full-page capture…</span> : null}{imageState === 'error' || !result.screenshotUrl ? <span>Capture unavailable for this target.</span> : null}</div><div className="capture-actions"><a className={!result.screenshotUrl ? 'disabled' : ''} href={result.screenshotUrl || undefined} target="_blank" rel="noreferrer" aria-disabled={!result.screenshotUrl}>Open capture <Icon name="external" /></a><button type="button" onClick={downloadCapture} disabled={!result.screenshotUrl || downloading}>{downloading ? 'Downloading…' : 'Download image'} <Icon name="download" /></button></div></section>
 }
 
 function Sources({ warnings }) {
-  return (
-    <details className="sources" id="methodology" open>
-      <summary>Sources &amp; legal caveats</summary>
-      <div className="sources-body">
-        <p>
-          SiteSummons makes passive browser requests to public endpoints: <a href="https://www.rdap.org/" target="_blank" rel="noreferrer">RDAP</a>,{' '}
-          <a href="https://developers.google.com/speed/public-dns/docs/doh" target="_blank" rel="noreferrer">Google DNS-over-HTTPS</a>,{' '}
-          <a href="https://ipwhois.io/" target="_blank" rel="noreferrer">IPWhois</a>, and{' '}
-          <a href="https://www.thum.io/" target="_blank" rel="noreferrer">Thum.io</a>. The URL is shared with those providers to produce the report.
-        </p>
-        <p>Results can be incomplete, cached, or change over time. SiteSummons is not legal advice and does not establish identity, ownership, infringement, or admissibility. Preserve original files and consult counsel before sending notices or pursuing takedowns.</p>
-        {warnings.length ? (
-          <ul>
-            {warnings.map((warning) => <li key={warning}>{warning}</li>)}
-          </ul>
-        ) : null}
-      </div>
-    </details>
-  )
+  return <details className="sources" id="methodology" open><summary><span><Icon name="file" />Sources &amp; legal caveats</span><small>Public-source methodology</small></summary><div className="sources-body"><p>SiteSummons makes passive browser requests to public RDAP, Google DNS-over-HTTPS, IPWhois, and Thum.io endpoints. The submitted URL is shared with those providers to produce this report.</p><p>Results may be incomplete, cached, or change over time. This is not legal advice and does not establish identity, ownership, infringement, or admissibility. Preserve original files and consult counsel before taking action.</p>{warnings.length ? <ul>{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}</div></details>
 }
 
 function Report({ result, loading, selectedDns, onDnsChange }) {
-  return (
-    <main className={`report${loading ? ' is-refreshing' : ''}`} aria-busy={loading}>
-      <StatusLine result={result} loading={loading} />
-      <SummaryRail result={result} />
-      <RegistrationSection registration={result.registration} />
-      <DnsSection dns={result.dns} hostname={result.target.hostname} selectedType={selectedDns} onTypeChange={onDnsChange} />
-      <div className="evidence-split">
-        <LocationPanel geo={result.geo} ip={result.resolvedIp} />
-        <CapturePanel key={result.screenshotUrl || result.target.url} result={result} />
-      </div>
-      <Sources warnings={result.warnings} />
-    </main>
-  )
+  return <main className={`report${loading ? ' is-refreshing' : ''}`} aria-busy={loading}><ResultIdentity result={result} loading={loading} /><SummaryRail result={result} /><div className="evidence-workspace"><RegistrationSection registration={result.registration} /><DnsSection dns={result.dns} selectedType={selectedDns} onTypeChange={onDnsChange} /><NetworkPanel geo={result.geo} ip={result.resolvedIp} /><CollectionOverview result={result} /><CapturePanel key={result.screenshotUrl || result.target.url} result={result} /></div><Sources warnings={result.warnings} /></main>
 }
 
 function App() {
@@ -412,84 +152,16 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [selectedDns, setSelectedDns] = useState('MX')
-  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_STORAGE_KEY) || 'light')
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [signalsPaused, setSignalsPaused] = useState(false)
   const requestRef = useRef(null)
   const inputRef = useRef(null)
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem(THEME_STORAGE_KEY, theme)
-  }, [theme])
-
-  const runAnalysis = useCallback(async (value, updateLocation = true) => {
-    requestRef.current?.abort()
-    const controller = new AbortController()
-    requestRef.current = controller
-    setLoading(true)
-    setError('')
-
-    try {
-      const nextResult = await analyzeUrl(value, { signal: controller.signal })
-      if (controller.signal.aborted) return
-      setResult(nextResult)
-      setInput(nextResult.target.url)
-      setSelectedDns('MX')
-
-      if (updateLocation) {
-        const pageUrl = new URL(window.location.href)
-        pageUrl.searchParams.set('url', nextResult.target.url)
-        window.history.replaceState({}, '', pageUrl)
-      }
-    } catch (caught) {
-      if (caught.name !== 'AbortError') setError(caught.message || 'The analysis could not be completed.')
-    } finally {
-      if (!controller.signal.aborted) setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    const timeout = window.setTimeout(() => runAnalysis(initialUrl, false), 0)
-    return () => {
-      window.clearTimeout(timeout)
-      requestRef.current?.abort()
-    }
-  }, [initialUrl, runAnalysis])
-
-  const submitLookup = (event) => {
-    event.preventDefault()
-    runAnalysis(input)
-  }
-
-  const focusLookup = () => {
-    inputRef.current?.focus()
-    inputRef.current?.select()
-  }
-
-  return (
-    <div className="app-shell" id="top">
-      <Header
-        theme={theme}
-        onThemeChange={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
-        onNewLookup={focusLookup}
-      />
-      <LookupForm
-        value={input}
-        onChange={setInput}
-        onSubmit={submitLookup}
-        loading={loading}
-        error={error}
-        inputRef={inputRef}
-      />
-      {result ? <Report result={result} loading={loading} selectedDns={selectedDns} onDnsChange={setSelectedDns} /> : (
-        <div className="report-skeleton" aria-hidden="true"><i /><i /><i /></div>
-      )}
-      <footer>
-        <strong>SiteSummons</strong>
-        <span aria-hidden="true" />
-        <p>Public-source evidence for enforcement workflows.</p>
-      </footer>
-    </div>
-  )
+  const runAnalysis = useCallback(async (value, updateLocation = true) => { requestRef.current?.abort(); const controller = new AbortController(); requestRef.current = controller; setLoading(true); setError(''); try { const nextResult = await analyzeUrl(value, { signal: controller.signal }); if (controller.signal.aborted) return; setResult(nextResult); setInput(nextResult.target.url); setSelectedDns('MX'); if (updateLocation) { const pageUrl = new URL(window.location.href); pageUrl.searchParams.set('url', nextResult.target.url); window.history.replaceState({}, '', pageUrl) } } catch (caught) { if (caught.name !== 'AbortError') setError(caught.message || 'The analysis could not be completed.') } finally { if (!controller.signal.aborted) setLoading(false) } }, [])
+  useEffect(() => { const timeout = window.setTimeout(() => runAnalysis(initialUrl, false), 0); return () => { window.clearTimeout(timeout); requestRef.current?.abort() } }, [initialUrl, runAnalysis])
+  useEffect(() => { const handleKey = (event) => { if (event.key === 'Escape') setMenuOpen(false) }; window.addEventListener('keydown', handleKey); return () => window.removeEventListener('keydown', handleKey) }, [])
+  const focusLookup = () => { setMenuOpen(false); inputRef.current?.focus(); inputRef.current?.select(); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  return <div className={`app-shell${signalsPaused ? ' signals-paused' : ''}`} id="top"><Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} onNewLookup={focusLookup} /><div className="app-main"><TopBar onMenu={() => setMenuOpen(true)} paused={signalsPaused} onPause={() => setSignalsPaused((current) => !current)} /><div className="content-shell"><LookupForm value={input} onChange={setInput} onSubmit={(event) => { event.preventDefault(); runAnalysis(input) }} loading={loading} error={error} inputRef={inputRef} />{result ? <Report result={result} loading={loading} selectedDns={selectedDns} onDnsChange={setSelectedDns} /> : <div className="report-skeleton" aria-hidden="true"><i /><i /><i /></div>}<footer><strong>SiteSummons</strong><span>Public-source evidence for enforcement workflows.</span></footer></div></div></div>
 }
 
 export default App
